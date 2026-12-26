@@ -1,0 +1,236 @@
+'use strict';
+const ANAHTAR = 'kanitdefteri1';
+const ekran = document.getElementById('ekran'), pencere = document.getElementById('pencere'), pencereIc = document.getElementById('pencere-ic');
+let kayit = {};
+try { kayit = JSON.parse(localStorage.getItem(ANAHTAR)) || {}; } catch (e) { kayit = {}; }
+const yaz = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(kayit)); } catch (e) { /* özel sekmede kayıt kapalı olabilir */ } };
+const yeni = () => ({ m: {}, geri: [], ip: [], not: '', sec: [null, null, null], hata: 0, tuyo: 0, sure: 0, bitti: false });
+const durum = id => kayit[id] || (kayit[id] = yeni());
+const sureYaz = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const simge = s => `<span class="simge" aria-hidden="true">${s}</span>`;
+
+let V = null, D = null, dersAdim = -1, sayac = null;
+const kisi = i => KISILER[V.kisiler[i]];
+// Tablo bölümleri: ws silah×şüpheli, wl silah×yer, ls yer×şüpheli
+const satirOge = (b, r) => b === 'ls' ? V.yerler[r] : V.silahlar[r];
+const sutunOge = (b, c) => b === 'wl' ? V.yerler[c] : kisi(c);
+
+/* ---------- Ana ekran ---------- */
+function anaEkran() {
+  V = null; clearInterval(sayac);
+  const biten = VAKALAR.filter(v => kayit[v.id] && kayit[v.id].bitti).length;
+  const siradaki = VAKALAR.find(v => !(kayit[v.id] && kayit[v.id].bitti));
+  document.title = 'Kanıt Defteri';
+  ekran.className = '';
+  ekran.innerHTML = `
+    <header class="kapak">
+      <h1>Kanıt Defteri</h1>
+      <p>Üç şüpheli, üç silah, üç yer. Herkes farklı bir yerde ve elinde farklı bir silah var. İpuçlarını oku, tabloyu doldur, katili bul.</p>
+      ${siradaki ? `<button class="bas" data-vaka="${siradaki.id}">${biten || kayit[siradaki.id] ? 'Devam et' : 'İlk vakayı birlikte çöz'}</button>` : ''}
+    </header>
+    <div class="liste-ad"><h2>Başlangıç vakaları</h2><span>${biten} / ${VAKALAR.length} çözüldü</span></div>
+    <ol class="liste">${VAKALAR.map((v, i) => {
+      const d = kayit[v.id];
+      const yazi = d && d.bitti ? `Çözüldü ${sureYaz(d.sure)}` : d && Object.keys(d.m).length ? 'Sürüyor' : v.ders ? 'Öğretici' : '';
+      return `<li><button data-vaka="${v.id}"><span class="no">${i + 1}</span><span class="ad">${v.ad}</span><span class="durum${d && d.bitti ? ' bitti' : ''}">${yazi}</span></button></li>`;
+    }).join('')}</ol>`;
+  ekran.querySelectorAll('[data-vaka]').forEach(b => b.onclick = () => { location.hash = b.dataset.vaka; });
+}
+
+/* ---------- Vaka ekranı ---------- */
+const kisiKart = k => `<div class="kisi">${simge(k.simge)}<div><h3>${k.ad}</h3><p>${k.not}</p>
+  <p class="ozellik"><span>${k.yas} yaşında</span><span>${k.boy.toFixed(2).replace('.', ',')} m</span><span>${k.el}</span><span>${k.goz} gözlü</span><span>${k.sac === 'Kel' ? 'Kel' : k.sac + ' saçlı'}</span></p></div></div>`;
+const esyaKart = e => `<div class="esya">${simge(e.simge)}<div><h3>${e.ad}</h3><span class="tur">${e.tur}</span><p>${e.not}</p></div></div>`;
+
+function halka() {
+  const h = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  return `<div class="halka" role="img" aria-label="Şifre halkası: A harfi Z, B harfi Y olur; alfabe ters çevrilir">${[...h].map((x, i) => `<span>${x}<b>${h[25 - i]}</b></span>`).join('')}</div>`;
+}
+function tabloHtml() {
+  const bas = (tip, i, o) => `<button class="bas-simge" data-bilgi="${tip}${i}" aria-label="${o.ad}, bilgisini aç">${simge(o.simge)}</button>`;
+  const kare = (b, r, c) => `<button class="kare${c === 0 ? ' sol' : ''}${r === 0 ? ' ustc' : ''}${c === 2 && b !== 'ws' ? ' sag' : ''}${r === 2 && b !== 'ws' ? ' altc' : ''}" data-k="${b}:${r}:${c}"></button>`;
+  const u = [0, 1, 2];
+  let h = '<span></span>' + u.map(i => bas('s', i, kisi(i))).join('') + u.map(i => bas('l', i, V.yerler[i])).join('');
+  u.forEach(r => { h += bas('w', r, V.silahlar[r]) + u.map(c => kare('ws', r, c)).join('') + u.map(c => kare('wl', r, c)).join(''); });
+  u.forEach(r => { h += bas('l', r, V.yerler[r]) + u.map(c => kare('ls', r, c)).join('') + '<span></span>'.repeat(3); });
+  return `<div class="tablo">${h}</div>`;
+}
+
+function vakaEkrani(id) {
+  V = VAKALAR.find(v => v.id === id); D = durum(id);
+  const no = VAKALAR.indexOf(V) + 1;
+  document.title = V.ad + ' | Kanıt Defteri';
+  ekran.innerHTML = `
+    <div class="ust"><button id="don">‹ Vakalar</button><span class="sure" id="sure"></span></div>
+    <h1 class="vaka-ad">${no}. ${V.ad}</h1>
+    <p class="giris">${V.giris}</p>
+    <div class="sekme" role="tablist"><button role="tab" data-sekme="0">Dosya</button><button role="tab" data-sekme="1">İpuçları ve tablo</button></div>
+    <div class="iki">
+      <section class="sayfa">
+        <h2>Şüpheliler</h2>${[0, 1, 2].map(i => kisiKart(kisi(i))).join('')}
+        <h2>Yerler</h2><div class="uclu">${V.yerler.map(esyaKart).join('')}</div>
+        <h2>Silahlar</h2><div class="uclu">${V.silahlar.map(esyaKart).join('')}</div>
+      </section>
+      <section class="sayfa">
+        <h2>İpuçları</h2>
+        <ul class="ipuclari">${V.ipuclari.map((p, i) => `<li class="ipucu"><button data-ip="${i}"><span class="kutu" aria-hidden="true">✓</span><span>${p.t || p}</span></button>${p.sifre ? `
+          <div class="sifre"><strong>${p.sifre}</strong>${halka()}<label>Çözdüğün yazı<input id="not" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></div>` : ''}</li>`).join('')}</ul>
+        <p class="kanit"><small>Cinayetin kanıtı</small>${V.kanit}</p>
+        <h2>Çıkarım tablosu</h2>
+        ${tabloHtml()}
+        <p class="altyazi" id="altyazi" aria-live="polite"></p>
+        <div class="araclar"><button id="geri">Geri al</button><button id="temizle">Temizle</button><button id="tuyo">Tüyo</button></div>
+        <h2>Suçlama</h2>
+        ${[['Kim?', [0, 1, 2].map(kisi)], ['Neyle?', V.silahlar], ['Nerede?', V.yerler]].map(([s, o], n) => `<div class="soru"><h3>${s}</h3><div class="secenek">${o.map((x, i) => `<button data-sec="${n}:${i}">${simge(x.simge)}${x.ad}</button>`).join('')}</div></div>`).join('')}
+        <button class="bas sucla" id="sucla">Suçla</button>
+      </section>
+    </div>`;
+  const $ = s => ekran.querySelector(s), $$ = s => ekran.querySelectorAll(s);
+  $('#don').onclick = () => { location.hash = ''; };
+  $$('[data-sekme]').forEach(b => b.onclick = () => sekmeAc(+b.dataset.sekme, true));
+  $$('[data-ip]').forEach(b => b.onclick = () => { const i = +b.dataset.ip; D.ip = D.ip.includes(i) ? D.ip.filter(x => x !== i) : [...D.ip, i]; tazele(); });
+  $$('[data-k]').forEach(b => b.onclick = () => kareBas(b.dataset.k));
+  $$('[data-bilgi]').forEach(b => b.onclick = () => bilgiAc(b.dataset.bilgi));
+  $$('[data-sec]').forEach(b => b.onclick = () => { const [n, i] = b.dataset.sec.split(':').map(Number); D.sec[n] = D.sec[n] === i ? null : i; tazele(); });
+  $('#geri').onclick = () => { if (D.geri.length) { D.m = D.geri.pop(); tazele(); } };
+  $('#temizle').onclick = () => { hatirla(); D.m = {}; tazele(); altyazi('Tablo temizlendi. “Geri al” ile geri getirebilirsin.'); };
+  $('#tuyo').onclick = tuyoAc;
+  $('#sucla').onclick = sucla;
+  const not = $('#not'); if (not) { not.value = D.not; not.oninput = () => { D.not = not.value; yaz(); }; }
+  dersAdim = V.ders && !D.bitti && !D.dersBitti ? 0 : -1;
+  sekmeAc(0); tazele(); altyaziVarsayilan(); dersCiz();
+  scrollTo(0, 0);
+  clearInterval(sayac);
+  sayac = setInterval(() => { if (!document.hidden && !D.bitti) { D.sure++; sureGoster(); if (D.sure % 5 === 0) yaz(); } }, 1000);
+}
+const sureGoster = () => { const s = document.getElementById('sure'); if (s) s.textContent = sureYaz(D.sure); };
+function sekmeAc(n, kaydir) {
+  ekran.querySelectorAll('[data-sekme]').forEach((b, i) => b.setAttribute('aria-selected', i === n));
+  ekran.querySelectorAll('.sayfa').forEach((s, i) => { s.hidden = i !== n; });
+  if (kaydir) { const iki = ekran.querySelector('.iki').getBoundingClientRect().top; if (iki < 0) scrollBy(0, iki - 52); }
+}
+const altyazi = t => { document.getElementById('altyazi').textContent = t; };
+const altyaziVarsayilan = () => altyazi('Kareye bir kez dokun: ✗, iki kez dokun: ✓. Simgeye dokununca bilgisi açılır.');
+
+/* ---------- Tablo ---------- */
+const hatirla = () => { D.geri.push({ ...D.m }); if (D.geri.length > 40) D.geri.shift(); };
+// Bir ✓ konunca aynı satır ve sütundaki boş kareler kendiliğinden elenir; bu işaretler saklanmaz, ✓ kalkınca onlar da kalkar.
+function otoVar(k) {
+  const [b, r, c] = k.split(':');
+  return [0, 1, 2].some(i => (String(i) !== c && D.m[`${b}:${r}:${i}`] === 2) || (String(i) !== r && D.m[`${b}:${i}:${c}`] === 2));
+}
+function kareBas(k) {
+  const [b, r, c] = k.split(':'), ad = `${satirOge(b, r).ad} ve ${sutunOge(b, c).ad}`;
+  const simdi = D.m[k] || 0;
+  if (!simdi && otoVar(k)) { altyazi(`${ad} zaten elendi: Bu satırda ya da sütunda bir ✓ var.`); return; }
+  if (simdi === 1 && otoVar(k)) { hatirla(); delete D.m[k]; tazele(); return; }
+  hatirla();
+  if (simdi === 0) D.m[k] = 1; else if (simdi === 1) D.m[k] = 2; else delete D.m[k];
+  altyazi(`${ad}: ${['boş', 'olamaz', 'birlikte'][D.m[k] || 0]}`);
+  tazele(); dersBak();
+}
+function tazele() {
+  ekran.querySelectorAll('[data-k]').forEach(e => {
+    const k = e.dataset.k, [b, r, c] = k.split(':'), d = D.m[k] || 0, oto = !d && otoVar(k);
+    e.classList.toggle('oto', oto); e.classList.toggle('var', d === 2);
+    e.textContent = d === 2 ? '✓' : d === 1 || oto ? '✗' : '';
+    e.setAttribute('aria-label', `${satirOge(b, r).ad}, ${sutunOge(b, c).ad}: ${d === 2 ? 'birlikte' : d === 1 || oto ? 'olamaz' : 'boş'}`);
+  });
+  ekran.querySelectorAll('[data-ip]').forEach(b => b.setAttribute('aria-pressed', D.ip.includes(+b.dataset.ip)));
+  ekran.querySelectorAll('[data-sec]').forEach(b => { const [n, i] = b.dataset.sec.split(':').map(Number); b.setAttribute('aria-pressed', D.sec[n] === i); });
+  document.getElementById('geri').disabled = !D.geri.length;
+  document.getElementById('temizle').disabled = !Object.keys(D.m).length;
+  document.getElementById('sucla').disabled = D.sec.includes(null);
+  sureGoster(); yaz();
+}
+function dogruMu(k) {
+  const [b, r, c] = k.split(':').map((x, i) => i ? +x : x);
+  return V.cozum.some(([s, w, l]) => b === 'ws' ? w === r && s === c : b === 'wl' ? w === r && l === c : l === r && s === c);
+}
+
+/* ---------- Pencereler ---------- */
+function pencereAc(html) {
+  pencereIc.innerHTML = html;
+  pencereIc.querySelectorAll('[data-kapat]').forEach(b => b.onclick = () => pencere.close());
+  if (!pencere.open) pencere.showModal();
+  pencere.scrollTop = 0;
+}
+pencere.addEventListener('click', e => { if (e.target === pencere) pencere.close(); });
+function bilgiAc(b) {
+  const i = +b[1];
+  pencereAc((b[0] === 's' ? kisiKart(kisi(i)) : esyaKart(b[0] === 'w' ? V.silahlar[i] : V.yerler[i])) + '<button class="bas" data-kapat>Tamam</button>');
+}
+function tuyoAc() {
+  D.tuyo = 1; yaz();
+  pencereAc(`<h2 id="pencere-ad">Tüyo</h2><p>${V.tuyo}</p><p id="denet" class="olcu" aria-live="polite"></p><button class="bas" data-kapat>Tamam</button><button class="duz" id="denetle">Tablomda hata var mı?</button>`);
+  document.getElementById('denetle').onclick = () => {
+    const n = Object.entries(D.m).filter(([k, d]) => (d === 2) !== dogruMu(k)).length;
+    document.getElementById('denet').textContent = !Object.keys(D.m).length ? 'Tablon henüz boş.' : n ? `Koyduğun işaretlerden ${n} tanesi yanlış.` : 'Şimdiye kadar koyduğun bütün işaretler doğru.';
+  };
+}
+function sucla() {
+  const c = V.cozum[V.katil];
+  if (D.sec.every((x, i) => x === c[i])) { D.bitti = true; D.dersBitti = true; dersAdim = -1; dersCiz(); yaz(); sonucAc(); return; }
+  D.hata++; yaz();
+  pencereAc(`<h2 id="pencere-ad">Kanıtlar tutmuyor</h2><p>Kim, neyle ve nerede sorularından en az birinin cevabı yanlış. Şüpheli avukatını aradı, sen de tablona bir daha bak.</p><button class="bas" data-kapat>Tabloya dön</button>`);
+}
+function sonucAc() {
+  const sira = VAKALAR.indexOf(V), sonraki = VAKALAR[sira + 1];
+  pencereAc(`<h2 id="pencere-ad">Vaka çözüldü</h2><p>${V.son}</p>
+    <table class="sonuc">${V.cozum.map(([s, w, l], i) => `<tr${i === V.katil ? ' class="suclu"' : ''}><td>${kisi(s).ad}</td><td>${V.silahlar[w].ad}</td><td>${V.yerler[l].ad}</td></tr>`).join('')}</table>
+    <p class="olcu">Süre ${sureYaz(D.sure)}, ${D.hata ? D.hata + ' yanlış suçlama' : 'hatasız'}, ${D.tuyo ? 'tüyo kullanıldı' : 'tüyosuz'}</p>
+    <button class="bas" id="ileri">${sonraki ? 'Sonraki vaka' : 'Vakalara dön'}</button><button class="duz" id="bastan">Bu vakayı baştan çöz</button>`);
+  document.getElementById('ileri').onclick = () => { pencere.close(); location.hash = sonraki ? sonraki.id : ''; };
+  document.getElementById('bastan').onclick = () => { const id = V.id; pencere.close(); kayit[id] = yeni(); yaz(); vakaEkrani(id); };
+}
+
+/* ---------- Öğretici: ilk vaka adım adım ---------- */
+const DERS = [
+  { sekme: 0, t: 'Önce dosyayı oku. Boy, göz rengi, kullanılan el, silahın ağırlığı… Hepsi işine yarayacak.' },
+  { sekme: 1, k: 'ls:1:0', d: 2, t: 'İlk ipucu: Arka bahçedeki kişi solak. Tek solak Sabiha. İşaretli kareye iki kez dokunup ✓ koy.' },
+  { sekme: 1, k: 'ls:1:0', t: 'Her yerde tek kişi var. Bu yüzden aynı satır ve sütundaki diğer kareler kendiliğinden ✗ oldu.' },
+  { sekme: 1, k: 'ws:2:1', d: 2, t: 'İkinci ipucu: İpek mendil mavi gözlü birinde. O da Kaptan Rıfkı. Buraya da ✓ koy.' },
+  { sekme: 1, k: 'ws:0:0', d: 2, t: 'Üçüncü ipucu: Sabiha’nın elinde telve var. Silahların açıklamasına göre telve cezvede. ✓ koy.' },
+  { sekme: 1, k: 'ws:1:2', d: 2, t: 'Geriye tek silah ve tek kişi kaldı: Okey ıstakası Cemal’de. ✓ koy.' },
+  { sekme: 1, k: 'ls:2:2', d: 2, t: 'Dördüncü ipucu: Istaka soba başına yaklaşmadı. Istaka Cemal’de olduğuna göre Cemal de orada değil. Ona kapı önü kalıyor. ✓ koy.' },
+  { sekme: 1, k: 'ls:0:1', d: 2, t: 'Soba başı da Rıfkı’ya kaldı. ✓ koy. Artık herkesin silahı ve yeri belli.' },
+  { sekme: 1, sec: true, t: 'Sıra sarı kanıtta: Kurbanın ayakkabıları çamurlu. Çamur arka bahçede, orada da cezveyle Sabiha vardı. Aşağıdan üçünü seçip suçla!' },
+];
+function dersCiz() {
+  document.querySelectorAll('.ders').forEach(e => e.remove());
+  ekran.querySelectorAll('.hedef').forEach(e => e.classList.remove('hedef'));
+  ekran.classList.toggle('dersli', dersAdim >= 0);
+  if (dersAdim < 0) return;
+  const a = DERS[dersAdim];
+  sekmeAc(a.sekme);
+  const kutu = document.createElement('div');
+  kutu.className = 'ders'; kutu.setAttribute('role', 'status');
+  kutu.innerHTML = `<div class="ders-ic"><p>${a.t}</p><div><button class="gec">Anlatımı kapat</button>${a.d || a.sec ? '' : '<button class="bas">Devam</button>'}</div></div>`;
+  kutu.querySelector('.gec').onclick = () => { D.dersBitti = true; yaz(); dersAdim = -1; dersCiz(); };
+  const ileri = kutu.querySelector('.bas'); if (ileri) ileri.onclick = () => { dersAdim++; dersCiz(); };
+  document.body.append(kutu);
+  const hedef = a.sec ? ekran.querySelector('.soru') : a.k && ekran.querySelector(`[data-k="${a.k}"]`);
+  if (a.k) hedef.classList.add('hedef');
+  if (hedef) {
+    const alan = innerHeight - kutu.offsetHeight, y = hedef.getBoundingClientRect();
+    if (a.sec) scrollBy({ top: y.top - 110 }); else if (y.top < 110 || y.bottom > alan - 20) scrollBy({ top: y.top - alan / 2 });
+  }
+  dersBak();
+}
+function dersBak() {
+  if (dersAdim < 0) return;
+  const a = DERS[dersAdim];
+  if (a.d && D.m[a.k] === a.d) { dersAdim++; dersCiz(); }
+}
+
+/* ---------- Yönlendirme ---------- */
+function git() {
+  document.querySelectorAll('.ders').forEach(e => e.remove()); dersAdim = -1;
+  if (pencere.open) pencere.close();
+  const id = location.hash.slice(1);
+  if (VAKALAR.some(v => v.id === id)) vakaEkrani(id); else { anaEkran(); scrollTo(0, 0); }
+}
+addEventListener('hashchange', git);
+document.addEventListener('visibilitychange', yaz);
+git();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
