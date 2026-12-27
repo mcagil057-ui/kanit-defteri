@@ -1,9 +1,9 @@
 // Kanıt Defteri — çevrimdışı önbellek
-const ONBELLEK = 'kanitdefteri-v1';
-const DOSYALAR = ['./', './index.html', './stil.css', './vakalar.js', './oyun.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const ONBELLEK = 'kanitdefteri-v2';
+const DOSYALAR = ['./', './index.html', './stil.css', './vakalar.js', './gorsel.js', './oyun.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(ONBELLEK).then(c => c.addAll(DOSYALAR)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(ONBELLEK).then(c => c.addAll(DOSYALAR.map(d => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== ONBELLEK).map(x => caches.delete(x)))).then(() => self.clients.claim()));
