@@ -30,6 +30,88 @@ const CANTA = [
 ];
 const cantaAc = () => pencereAc(`<h2 id="pencere-ad">Dedektif çantası</h2>${CANTA.map(([s, ad, not]) => `<div class="esya yer">${simge(s)}<div><h3>${ad}</h3><p>${not}</p></div></div>`).join('')}<button class="bas" data-kapat>Çantayı kapat</button>`);
 
+/* ---------- Kaydı yedekle, geri yükle ---------- */
+const YEDEK_BAS = 'KANIT1.';
+const KARELER = ['ws', 'wl', 'ls'].flatMap(b => [0, 1, 2].flatMap(r => [0, 1, 2].map(c => `${b}:${r}:${c}`)));
+const isaretSay = d => Object.keys(d.m).length;
+const biteni = k => VAKALAR.filter(v => k[v.id] && k[v.id].bitti).length;
+function yedekYaz() {
+  const v = {};
+  VAKALAR.forEach(({ id }) => {
+    const d = kayit[id];
+    if (d && (d.bitti || isaretSay(d) || d.sure)) v[id] = [KARELER.map(k => d.m[k] || 0).join(''), d.ip, d.not, d.sec, d.hata, d.tuyo, d.sure, +d.bitti, +!!d.dersBitti];
+  });
+  return YEDEK_BAS + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v))));
+}
+// Bozuk ya da yabancı bir yazıda null döner; tanımadığı hiçbir şeyi kayda almaz
+function yedekOku(yazi) {
+  try {
+    const t = yazi.replace(/\s+/g, '');
+    if (!t.startsWith(YEDEK_BAS)) return null;
+    const ham = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(YEDEK_BAS.length)), c => c.charCodeAt(0))));
+    const sayi = (x, ust) => Number.isInteger(x) && x >= 0 && x <= ust ? x : 0, sonuc = {};
+    VAKALAR.forEach(({ id, ipuclari }) => {
+      if (!Object.hasOwn(ham, id)) return;
+      const [m, ip, not, sec, hata, tuyo, sure, bitti, ders] = ham[id], d = yeni();
+      if (!/^[012]{27}$/.test(m)) throw new Error('tablo');
+      KARELER.forEach((k, i) => { if (+m[i]) d.m[k] = +m[i]; });
+      d.ip = ip.filter(x => Number.isInteger(x) && x >= 0 && x <= ipuclari.length);
+      d.not = String(not).slice(0, 200);
+      d.sec = [0, 1, 2].map(i => [0, 1, 2].includes(sec[i]) ? sec[i] : null);
+      d.hata = sayi(hata, 9999); d.tuyo = sayi(tuyo, 1); d.sure = sayi(sure, 9999999); d.bitti = bitti === 1; if (ders === 1) d.dersBitti = true;
+      sonuc[id] = d;
+    });
+    return sonuc;
+  } catch (e) { return null; }
+}
+// Yükleme hiçbir vakayı geriye götürmez: ikisinden hangisi ilerideyse o kalır
+function yedekBirlestir(gelen) {
+  let n = 0;
+  Object.entries(gelen).forEach(([id, g]) => {
+    const b = kayit[id];
+    if (b && (b.bitti || (!g.bitti && isaretSay(b) >= isaretSay(g)))) return;
+    kayit[id] = g; n++;
+  });
+  yaz();
+  return n;
+}
+function yedekAc() {
+  const n = biteni(kayit), paylasilir = () => { try { return navigator.canShare && navigator.canShare({ files: [dosya()] }); } catch (e) { return false; } };
+  const dosya = () => new File([yedekYaz()], 'kanit-defteri-yedek.txt', { type: 'text/plain' });
+  pencereAc(`<h2 id="pencere-ad">Kaydı yedekle</h2>
+    <p>İlerlemen yalnızca bu cihazda duruyor. Çözülen vaka: <span id="y-sayi">${n}</span>. Yedeği kendine mesaj atabilir ya da dosya olarak saklayabilirsin.</p>
+    <button class="bas" id="y-kopya">Yedeği kopyala</button><button class="duz" id="y-dosya">Dosya olarak kaydet</button>
+    <p class="olcu" id="y-durum" role="status"></p>
+    <h2 class="ikinci">Geri yükle</h2>
+    <p>Kopyaladığın yedeği buraya yapıştır ya da dosyasını seç. Çözdüğün vakalar silinmez.</p>
+    <label class="y-alan">Yedek yazısı<textarea id="y-yazi" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+    <button class="bas" id="y-yukle">Geri yükle</button>
+    <label class="duz y-sec">Dosyadan seç<input type="file" id="y-sec" accept=".txt,text/plain"></label>
+    <p class="olcu" id="y-sonuc" role="status"></p>
+    <button class="duz" data-kapat>Kapat</button>`);
+  const $ = i => document.getElementById(i), de = (i, t) => { $(i).textContent = t; };
+  $('y-kopya').onclick = async () => {
+    try { await navigator.clipboard.writeText(yedekYaz()); de('y-durum', 'Yedek kopyalandı. Şimdi bir mesaja ya da nota yapıştır.'); }
+    catch (e) { $('y-yazi').value = yedekYaz(); $('y-yazi').select(); de('y-durum', 'Kendiliğinden kopyalanamadı. Yedek aşağıdaki kutuda, oradan kopyala.'); }
+  };
+  $('y-dosya').onclick = async () => {
+    if (paylasilir()) { try { await navigator.share({ files: [dosya()] }); de('y-durum', 'Yedek dosyası paylaşıldı.'); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(dosya()); a.download = 'kanit-defteri-yedek.txt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    de('y-durum', 'Yedek dosyası indirildi.');
+  };
+  const yukle = t => {
+    if (!t.trim()) { de('y-sonuc', 'Önce yedek yazısını yapıştır.'); return; }
+    const g = yedekOku(t);
+    if (!g) { de('y-sonuc', 'Bu yazı bir Kanıt Defteri yedeği değil ya da eksik kopyalanmış. Kaydın değişmedi.'); return; }
+    const k = yedekBirlestir(g);
+    anaEkran(); de('y-sayi', biteni(kayit));
+    de('y-sonuc', k ? `${k} vaka geri yüklendi. Çözülen vaka: ${biteni(kayit)}.` : 'Bu cihazdaki kayıt zaten yedekle aynı ya da ondan ileride. Bir şey değişmedi.');
+  };
+  $('y-yukle').onclick = () => yukle($('y-yazi').value);
+  $('y-sec').onchange = async e => { const f = e.target.files[0]; if (f) yukle(f.size < 200000 ? await f.text() : 'x'); e.target.value = ''; };
+}
+
 /* ---------- Ana ekran ---------- */
 function anaEkran() {
   V = null; clearInterval(sayac);
@@ -41,7 +123,7 @@ function anaEkran() {
     <header class="kapak">
       <div class="kapak-yazi"><h1>Kanıt Defteri</h1>
       <p>Üç şüpheli, üç silah, üç yer. Herkes farklı bir yerde ve elinde farklı bir silah var. İpuçlarını oku, tabloyu doldur, katili bul.</p>
-      ${siradaki ? `<button class="bas" data-vaka="${siradaki.id}">${biten || kayit[siradaki.id] ? 'Devam et' : 'İlk vakayı birlikte çöz'}</button>` : ''}<button class="canta" id="canta">${simge('canta')}Dedektif çantası</button></div>
+      ${siradaki ? `<button class="bas" data-vaka="${siradaki.id}">${biten || kayit[siradaki.id] ? 'Devam et' : 'İlk vakayı birlikte çöz'}</button>` : ''}<div class="kapak-alt"><button class="canta" id="canta">${simge('canta')}Dedektif çantası</button><button class="canta" id="yedek">${simge('yedek')}Kaydı yedekle</button></div></div>
       ${kapakResmi()}
     </header>
     <div class="liste-ad"><h2>Vakalar</h2><span>${biten} / ${VAKALAR.length} çözüldü</span></div>
@@ -52,6 +134,7 @@ function anaEkran() {
     }).join('')}</ol>`;
   ekran.querySelectorAll('[data-vaka]').forEach(b => b.onclick = () => { location.hash = b.dataset.vaka; });
   document.getElementById('canta').onclick = cantaAc;
+  document.getElementById('yedek').onclick = yedekAc;
 }
 
 /* ---------- Vaka ekranı ---------- */
@@ -288,4 +371,23 @@ function git() {
 addEventListener('hashchange', git);
 document.addEventListener('visibilitychange', yaz);
 git();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- Yeni sürüm ---------- */
+function surumBildir() {
+  if (document.querySelector('.surum')) return;
+  const kutu = document.createElement('div');
+  kutu.className = 'surum'; kutu.setAttribute('role', 'status');
+  kutu.innerHTML = '<span>Yeni sürüm hazır</span><button class="bas">Yenile</button><button class="sonra">Sonra</button>';
+  kutu.querySelector('.bas').onclick = () => { yaz(); location.reload(); };
+  kutu.querySelector('.sonra').onclick = () => kutu.remove();
+  document.body.append(kutu);
+}
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker;
+  let ilkKurulum = !sw.controller;
+  // Yeni sürüm arkada inip devreye girince haber ver; ilk kurulum güncelleme sayılmaz
+  sw.addEventListener('controllerchange', () => { if (ilkKurulum) ilkKurulum = false; else surumBildir(); });
+  if (location.protocol === 'https:') sw.register('sw.js').catch(() => {});
+  // Ana ekrandan açılan oyun arkada açık kalır; her dönüşte yeni sürüm var mı diye bak
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then(r => r && r.update()).catch(() => {}); });
+}

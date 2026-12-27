@@ -192,6 +192,7 @@ const SIMGELER = {
   buyutec: '<circle class="c" stroke-width="5" cx="19" cy="19" r="14"/><path class="c" stroke-width="6" d="M31 31l12 12"/><path class="c" d="M12 18c1-4 3-6 7-6"/>',
   kaset: '<path d="M2 10h44v28H2z"/><path class="o" d="M9 15h30v12H9z"/><circle cx="16" cy="21" r="4"/><circle cx="32" cy="21" r="4"/><path class="o" d="M13 32h22v3H13z"/>',
   kahve: '<path d="M5 18h30v12c0 9-5 12-15 12S5 39 5 30z"/><path class="c" stroke-width="4" d="M36 21c10-2 10 13 0 12"/><path class="c" d="M13 13c-3-4 3-5 0-10M21 13c-3-4 3-5 0-10M29 13c-3-4 3-5 0-10M3 45h34"/>',
+  yedek: '<path d="M4 4h32l8 8v32H4z"/><path class="o" d="M12 4h20v12H12zM11 24h26v16H11z"/><path d="M25 6h4v8h-4zM15 28h18v3H15zM15 34h12v3H15z"/>',
 };
 const simge = ad => `<svg class="simge" viewBox="0 0 48 48" aria-hidden="true">${SIMGELER[ad]}</svg>`;
 
