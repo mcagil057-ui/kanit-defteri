@@ -17,6 +17,19 @@ const ipucuListesi = () => [...V.ipuclari, V.kanit];
 const satirOge = (b, r) => b === 'ls' ? V.yerler[r] : V.silahlar[r];
 const sutunOge = (b, c) => b === 'wl' ? V.yerler[c] : kisi(c);
 
+const paragraf = (a, sinif = '') => a.map(p => `<p${sinif}>${p}</p>`).join('');
+
+/* ---------- Dedektif çantası ---------- */
+const CANTA = [
+  ['kart', 'Üyelik kartı', 'Gece Nöbeti Dedektifler Cemiyeti’nin 21 numaralı kartı. Kapıları açmaz ama kapıyı açan kişiyi biraz tedirgin eder.'],
+  ['sifrehalkasi', 'Şifre halkası', 'İç içe iki pirinç halka. Alfabeyi tersine çevirir: A harfi Z, B harfi Y olur. Şifreli metinlerde Türkçe harfler kullanılmaz.'],
+  ['buyutec', 'Büyüteç', 'Küçük yazıları okutur, büyük yalanları gösterir. Sapında kazınmış iki harf var ama yıllar içinde silinmiş.'],
+  ['kaset', 'Kaset', 'Eski kayıtları dinletir ve izletir. Bir vakada kaset bulursan başa sarıp yeniden oynatabilirsin.'],
+  ['kitap', 'Mors kitabı', 'Nokta ve çizgilerle konuşmayı öğretir. Arasında kurutulmuş bir menekşe duruyor.'],
+  ['kahve', 'Bir fincan kahve', 'Hiçbir vakayı çözmez. Yine de onsuz çözülmüş bir vaka bilinmiyor.'],
+];
+const cantaAc = () => pencereAc(`<h2 id="pencere-ad">Dedektif çantası</h2>${CANTA.map(([s, ad, not]) => `<div class="esya yer">${simge(s)}<div><h3>${ad}</h3><p>${not}</p></div></div>`).join('')}<button class="bas" data-kapat>Çantayı kapat</button>`);
+
 /* ---------- Ana ekran ---------- */
 function anaEkran() {
   V = null; clearInterval(sayac);
@@ -28,16 +41,17 @@ function anaEkran() {
     <header class="kapak">
       <div class="kapak-yazi"><h1>Kanıt Defteri</h1>
       <p>Üç şüpheli, üç silah, üç yer. Herkes farklı bir yerde ve elinde farklı bir silah var. İpuçlarını oku, tabloyu doldur, katili bul.</p>
-      ${siradaki ? `<button class="bas" data-vaka="${siradaki.id}">${biten || kayit[siradaki.id] ? 'Devam et' : 'İlk vakayı birlikte çöz'}</button>` : ''}</div>
+      ${siradaki ? `<button class="bas" data-vaka="${siradaki.id}">${biten || kayit[siradaki.id] ? 'Devam et' : 'İlk vakayı birlikte çöz'}</button>` : ''}<button class="canta" id="canta">${simge('canta')}Dedektif çantası</button></div>
       ${kapakResmi()}
     </header>
-    <div class="liste-ad"><h2>Başlangıç vakaları</h2><span>${biten} / ${VAKALAR.length} çözüldü</span></div>
+    <div class="liste-ad"><h2>Vakalar</h2><span>${biten} / ${VAKALAR.length} çözüldü</span></div>
     <ol class="liste">${VAKALAR.map((v, i) => {
       const d = kayit[v.id];
       const yazi = d && d.bitti ? `Çözüldü ${sureYaz(d.sure)}` : d && Object.keys(d.m).length ? 'Sürüyor' : v.ders ? 'Öğretici' : '';
       return `<li><button data-vaka="${v.id}"><span class="kucuk">${sahne(v.id)}</span><span><span class="ad">${i + 1}. ${v.ad}</span>${yazi ? `<span class="durum${d && d.bitti ? ' bitti' : ''}">${yazi}</span>` : ''}</span></button></li>`;
     }).join('')}</ol>`;
   ekran.querySelectorAll('[data-vaka]').forEach(b => b.onclick = () => { location.hash = b.dataset.vaka; });
+  document.getElementById('canta').onclick = cantaAc;
 }
 
 /* ---------- Vaka ekranı ---------- */
@@ -48,6 +62,35 @@ const esyaKart = (e, sinif) => `<div class="esya ${sinif}">${simge(e.simge)}<div
 function halka() {
   const h = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   return `<div class="halka" role="img" aria-label="Şifre halkası: A harfi Z, B harfi Y olur; alfabe ters çevrilir">${[...h].map((x, i) => `<span>${x}<b>${h[25 - i]}</b></span>`).join('')}</div>`;
+}
+const MORS = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..' };
+const morsCiz = k => `<i class="mors">${[...k].map(x => x === '.' ? '<i class="n"></i>' : '<i class="c"></i>').join('')}</i>`;
+const cozumKutusu = '<label>Çözdüğün yazı<input id="not" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>';
+// İpucunun altındaki ek: şifre, mors, küçük yazı, kaset, ters yazı ya da liste
+function ipucuEki(p) {
+  if (p.sifre) return `<div class="ek"><strong>${p.sifre}</strong>${halka()}${cozumKutusu}</div>`;
+  if (p.mors) return `<div class="ek"><div class="morsyazi">${p.mors.split(' ').map(k => `<span>${[...k].map(h => morsCiz(MORS[h])).join('')}</span>`).join('')}</div>
+    <div class="morstablo">${Object.entries(MORS).map(([h, k]) => `<span><b>${h}</b>${morsCiz(k)}</span>`).join('')}</div>${cozumKutusu}</div>`;
+  if (p.kucuk) return `<div class="ek"><p class="kucukyazi">${p.kucuk}</p><button class="alet" data-buyutec aria-pressed="false">${simge('buyutec')}<span>Büyüteçle bak</span></button></div>`;
+  if (p.kaset) return `<div class="ek"><ol class="bant" aria-live="polite" hidden>${p.kaset.map(x => `<li hidden><b>${x.slice(0, 5)}</b><span>${x.slice(7)}</span></li>`).join('')}</ol><button class="alet" data-kaset>${simge('kaset')}<span>Kaseti oynat</span></button></div>`;
+  if (p.ters) return `<div class="ek"><p class="ters">${p.ters}</p></div>`;
+  if (p.liste) return `<div class="ek"><ul class="defter">${p.liste.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+  return '';
+}
+function aletleriBagla() {
+  ekran.querySelectorAll('[data-buyutec]').forEach(b => b.onclick = () => {
+    const acik = b.previousElementSibling.classList.toggle('acik');
+    b.setAttribute('aria-pressed', acik); b.querySelector('span').textContent = acik ? 'Büyüteci kaldır' : 'Büyüteçle bak';
+  });
+  ekran.querySelectorAll('[data-kaset]').forEach(b => b.onclick = () => {
+    const bant = b.previousElementSibling, satirlar = [...bant.children], yazi = b.querySelector('span');
+    bant.hidden = false; b.disabled = true; yazi.textContent = 'Kaset dönüyor…';
+    satirlar.forEach(x => { x.hidden = true; });
+    satirlar.forEach((x, i) => setTimeout(() => {
+      x.hidden = false;
+      if (i === satirlar.length - 1) { b.disabled = false; yazi.textContent = 'Başa sar ve oynat'; }
+    }, 500 + i * 1300));
+  });
 }
 function tabloHtml() {
   const bas = (tip, i, o) => `<button class="bas-simge t${tip}" data-bilgi="${tip}${i}" aria-label="${o.ad}, bilgisini aç">${tip === 's' ? kisiResim(i) : simge(o.simge)}</button>`;
@@ -67,7 +110,7 @@ function vakaEkrani(id) {
     <div class="ust"><button id="don">‹ Vakalar</button><span class="sure" id="sure"></span></div>
     <div class="afis">${sahne(V.id)}</div>
     <h1 class="vaka-ad">${no}. ${V.ad}</h1>
-    <p class="giris">${V.giris}</p>
+    <div class="giris">${paragraf(V.giris)}</div>
     <div class="sekme" role="tablist"><button role="tab" data-sekme="0">Dosya</button><button role="tab" data-sekme="1">İpuçları ve tablo</button></div>
     <div class="iki">
       <section class="sayfa">
@@ -77,8 +120,7 @@ function vakaEkrani(id) {
       </section>
       <section class="sayfa">
         <h2>İpuçları ve kanıtlar</h2>
-        <ul class="ipuclari">${ipucuListesi().map((p, i, l) => `<li class="ipucu${i === l.length - 1 ? ' son' : ''}"><button data-ip="${i}"><span class="kutu" aria-hidden="true">✓</span><span>${p.t || p}</span></button>${p.sifre ? `
-          <div class="sifre"><strong>${p.sifre}</strong>${halka()}<label>Çözdüğün yazı<input id="not" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></div>` : ''}</li>`).join('')}</ul>
+        <ul class="ipuclari">${ipucuListesi().map((p, i, l) => `<li class="ipucu${i === l.length - 1 ? ' son' : ''}"><button data-ip="${i}"><span class="kutu" aria-hidden="true">✓</span><span>${p.t || p}</span></button>${ipucuEki(p)}</li>`).join('')}</ul>
         <h2>Çıkarım tablosu</h2>
         ${tabloHtml()}
         <p class="altyazi" id="altyazi" aria-live="polite"></p>
@@ -89,6 +131,7 @@ function vakaEkrani(id) {
       </section>
     </div>`;
   const $ = s => ekran.querySelector(s), $$ = s => ekran.querySelectorAll(s);
+  aletleriBagla();
   $('#don').onclick = () => { location.hash = ''; };
   $$('[data-sekme]').forEach(b => b.onclick = () => sekmeAc(+b.dataset.sekme, true));
   $$('[data-ip]').forEach(b => b.onclick = () => { const i = +b.dataset.ip; D.ip = D.ip.includes(i) ? D.ip.filter(x => x !== i) : [...D.ip, i]; tazele(); });
@@ -172,7 +215,7 @@ function sucla() {
 }
 function sonucAc() {
   const sira = VAKALAR.indexOf(V), sonraki = VAKALAR[sira + 1];
-  pencereAc(`<div class="yakalanan">${kisiResim(V.katil)}<span class="damga" aria-hidden="true">Yakalandı</span></div><h2 id="pencere-ad">Vaka çözüldü</h2><p>${V.son}</p>
+  pencereAc(`<div class="yakalanan">${kisiResim(V.katil)}<span class="damga" aria-hidden="true">Yakalandı</span></div><h2 id="pencere-ad">Vaka çözüldü</h2>${paragraf(V.son)}
     <table class="sonuc">${V.cozum.map(([s, w, l], i) => `<tr${i === V.katil ? ' class="suclu"' : ''}><td>${kisi(s).ad}</td><td>${V.silahlar[w].ad}</td><td>${V.yerler[l].ad}</td></tr>`).join('')}</table>
     <p class="olcu">Süre ${sureYaz(D.sure)}, ${D.hata ? D.hata + ' yanlış suçlama' : 'hatasız'}, ${D.tuyo ? 'tüyo kullanıldı' : 'tüyosuz'}</p>
     <button class="bas" id="ileri">${sonraki ? 'Sonraki vaka' : 'Vakalara dön'}</button><button class="duz" id="bastan">Bu vakayı baştan çöz</button>`);
