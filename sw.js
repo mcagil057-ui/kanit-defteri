@@ -1,5 +1,5 @@
 // Kanıt Defteri — çevrimdışı önbellek
-const ONBELLEK = 'kanitdefteri-v3';
+const ONBELLEK = 'kanitdefteri-v4';
 const DOSYALAR = ['./', './index.html', './stil.css', './vakalar.js', './gorsel.js', './oyun.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

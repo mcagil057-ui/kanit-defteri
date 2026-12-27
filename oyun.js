@@ -102,38 +102,49 @@ function tabloHtml() {
   return `<div class="tablo">${h}</div>`;
 }
 
+// Yatayda soldaki sekmeler; ilk üçü dikteki “Dosya”, son ikisi “İpuçları ve tablo” sayfasına denk
+const YSEKME = [['hikaye', 'Hikâye'], ['kisi', 'Kişiler'], ['yer', 'Yer ve silah'], ['ipucu', 'İpuçları'], ['sucla', 'Suçla']];
+const yatay = matchMedia('(orientation: landscape) and (min-width: 560px)');
+function ySekmeAc(b) {
+  ekran.querySelectorAll('[data-y]').forEach(e => e.setAttribute('aria-selected', e.dataset.y === b));
+  ekran.querySelectorAll('[data-bolum]').forEach(e => e.classList.toggle('acik', e.dataset.bolum === b));
+}
+yatay.addEventListener('change', () => { if (V) { altyaziVarsayilan(); dersCiz(); } });
 function vakaEkrani(id) {
   V = VAKALAR.find(v => v.id === id); D = durum(id);
   const no = VAKALAR.indexOf(V) + 1;
   document.title = V.ad + ' | Kanıt Defteri';
+  ekran.className = 'vaka';
   ekran.innerHTML = `
     <div class="ust"><button id="don">‹ Vakalar</button><span class="sure" id="sure"></span></div>
-    <div class="afis">${sahne(V.id)}</div>
+    <div class="ysekme" role="tablist">${YSEKME.map(([b, ad]) => `<button role="tab" data-y="${b}">${ad}</button>`).join('')}</div>
+    <div class="bolum" data-bolum="hikaye"><div class="afis">${sahne(V.id)}</div>
     <h1 class="vaka-ad">${no}. ${V.ad}</h1>
-    <div class="giris">${paragraf(V.giris)}</div>
+    <div class="giris">${paragraf(V.giris)}</div></div>
     <div class="sekme" role="tablist"><button role="tab" data-sekme="0">Dosya</button><button role="tab" data-sekme="1">İpuçları ve tablo</button></div>
     <div class="iki">
       <section class="sayfa">
-        <h2>Şüpheliler</h2>${[0, 1, 2].map(i => kisiKart(kisi(i), i)).join('')}
-        <h2>Yerler</h2><div class="uclu">${V.yerler.map(e => esyaKart(e, 'yer')).join('')}</div>
-        <h2>Silahlar</h2><div class="uclu">${V.silahlar.map(e => esyaKart(e, 'silah')).join('')}</div>
+        <div class="bolum" data-bolum="kisi"><h2>Şüpheliler</h2>${[0, 1, 2].map(i => kisiKart(kisi(i), i)).join('')}</div>
+        <div class="bolum" data-bolum="yer"><h2>Yerler</h2><div class="uclu">${V.yerler.map(e => esyaKart(e, 'yer')).join('')}</div>
+        <h2>Silahlar</h2><div class="uclu">${V.silahlar.map(e => esyaKart(e, 'silah')).join('')}</div></div>
       </section>
       <section class="sayfa">
-        <h2>İpuçları ve kanıtlar</h2>
-        <ul class="ipuclari">${ipucuListesi().map((p, i, l) => `<li class="ipucu${i === l.length - 1 ? ' son' : ''}"><button data-ip="${i}"><span class="kutu" aria-hidden="true">✓</span><span>${p.t || p}</span></button>${ipucuEki(p)}</li>`).join('')}</ul>
-        <h2>Çıkarım tablosu</h2>
+        <div class="bolum" data-bolum="ipucu"><h2>İpuçları ve kanıtlar</h2>
+        <ul class="ipuclari">${ipucuListesi().map((p, i, l) => `<li class="ipucu${i === l.length - 1 ? ' son' : ''}"><button data-ip="${i}"><span class="kutu" aria-hidden="true">✓</span><span>${p.t || p}</span></button>${ipucuEki(p)}</li>`).join('')}</ul></div>
+        <div class="tabloalan"><h2>Çıkarım tablosu</h2>
         ${tabloHtml()}
-        <p class="altyazi" id="altyazi" aria-live="polite"></p>
-        <div class="araclar"><button id="geri">Geri al</button><button id="temizle">Temizle</button><button id="tuyo">Tüyo</button></div>
-        <h2>Suçlama</h2>
+        <div class="kose"><p class="altyazi" id="altyazi" aria-live="polite"></p>
+        <div class="araclar"><button id="geri">Geri al</button><button id="temizle">Temizle</button><button id="tuyo">Tüyo</button></div></div></div>
+        <div class="bolum" data-bolum="sucla"><h2>Suçlama</h2>
         ${[['Kim?', [0, 1, 2].map(kisi)], ['Neyle?', V.silahlar], ['Nerede?', V.yerler]].map(([s, o], n) => `<div class="soru s${n}"><h3>${s}</h3><div class="secenek">${o.map((x, i) => `<button data-sec="${n}:${i}">${n ? simge(x.simge) : kisiResim(i)}${x.ad}</button>`).join('')}</div></div>`).join('')}
-        <button class="bas sucla" id="sucla">Suçla</button>
+        <button class="bas sucla" id="sucla">Suçla</button></div>
       </section>
     </div>`;
   const $ = s => ekran.querySelector(s), $$ = s => ekran.querySelectorAll(s);
   aletleriBagla();
   $('#don').onclick = () => { location.hash = ''; };
   $$('[data-sekme]').forEach(b => b.onclick = () => sekmeAc(+b.dataset.sekme, true));
+  $$('[data-y]').forEach(b => b.onclick = () => { sekmeAc(YSEKME.findIndex(x => x[0] === b.dataset.y) > 2 ? 1 : 0); ySekmeAc(b.dataset.y); });
   $$('[data-ip]').forEach(b => b.onclick = () => { const i = +b.dataset.ip; D.ip = D.ip.includes(i) ? D.ip.filter(x => x !== i) : [...D.ip, i]; tazele(); });
   $$('[data-k]').forEach(b => b.onclick = () => kareBas(b.dataset.k));
   $$('[data-bilgi]').forEach(b => b.onclick = () => bilgiAc(b.dataset.bilgi));
@@ -153,10 +164,11 @@ const sureGoster = () => { const s = document.getElementById('sure'); if (s) s.t
 function sekmeAc(n, kaydir) {
   ekran.querySelectorAll('[data-sekme]').forEach((b, i) => b.setAttribute('aria-selected', i === n));
   ekran.querySelectorAll('.sayfa').forEach((s, i) => { s.hidden = i !== n; });
+  ySekmeAc(n ? 'ipucu' : 'hikaye');
   if (kaydir) { const iki = ekran.querySelector('.iki').getBoundingClientRect().top; if (iki < 0) scrollBy(0, iki - 52); }
 }
 const altyazi = t => { document.getElementById('altyazi').textContent = t; };
-const altyaziVarsayilan = () => altyazi('Kareye bir kez dokun: ✗, iki kez dokun: ✓. Simgeye dokununca bilgisi açılır.');
+const altyaziVarsayilan = () => altyazi(yatay.matches ? 'Bir dokunuş ✗, iki dokunuş ✓' : 'Kareye bir kez dokun: ✗, iki kez dokun: ✓. Simgeye dokununca bilgisi açılır.');
 
 /* ---------- Tablo ---------- */
 const hatirla = () => { D.geri.push({ ...D.m }); if (D.geri.length > 40) D.geri.shift(); };
@@ -234,7 +246,7 @@ const DERS = [
   { sekme: 1, k: 'ws:1:2', d: 2, t: 'Geriye tek silah ve tek kişi kaldı: Okey ıstakası Cemal’de. ✓ koy.' },
   { sekme: 1, k: 'ls:2:2', d: 2, t: 'Dördüncü ipucu: Istaka soba başına yaklaşmadı. Istaka Cemal’de olduğuna göre Cemal de orada değil. Ona kapı önü kalıyor. ✓ koy.' },
   { sekme: 1, k: 'ls:0:1', d: 2, t: 'Soba başı da Rıfkı’ya kaldı. ✓ koy. Artık herkesin silahı ve yeri belli.' },
-  { sekme: 1, sec: true, t: 'Kalın yazılı son ipucu cinayeti anlatır: Kurbanın ayakkabıları çamurlu. Çamur arka bahçede, orada da cezveyle Sabiha vardı. Aşağıdan üçünü seçip suçla!' },
+  { sekme: 1, sec: true, t: 'Kalın yazılı son ipucu cinayeti anlatır: Kurbanın ayakkabıları çamurlu. Çamur arka bahçede, orada da cezveyle Sabiha vardı. Üçünü de seçip suçla!' },
 ];
 function dersCiz() {
   document.querySelectorAll('.ders').forEach(e => e.remove());
@@ -242,17 +254,18 @@ function dersCiz() {
   ekran.classList.toggle('dersli', dersAdim >= 0);
   if (dersAdim < 0) return;
   const a = DERS[dersAdim];
-  sekmeAc(a.sekme);
+  sekmeAc(a.sekme); if (a.sec) ySekmeAc('sucla');
   const kutu = document.createElement('div');
   kutu.className = 'ders'; kutu.setAttribute('role', 'status');
   kutu.innerHTML = `<div class="ders-ic"><p>${a.t}</p><div><button class="gec">Anlatımı kapat</button>${a.d || a.sec ? '' : '<button class="bas">Devam</button>'}</div></div>`;
   kutu.querySelector('.gec').onclick = () => { D.dersBitti = true; yaz(); dersAdim = -1; dersCiz(); };
   const ileri = kutu.querySelector('.bas'); if (ileri) ileri.onclick = () => { dersAdim++; dersCiz(); };
+  kutu.style.setProperty('--dersen', Math.round(ekran.querySelector('.tabloalan').getBoundingClientRect().left - 8) + 'px');
   document.body.append(kutu);
   const isaretli = kareler(a).map(k => ekran.querySelector(`[data-k="${k}"]`));
   isaretli.forEach(e => e.classList.add('hedef'));
   const hedef = a.sec ? ekran.querySelector('.soru') : isaretli[0];
-  if (hedef) {
+  if (hedef && !yatay.matches) {
     const alan = innerHeight - kutu.offsetHeight, y = hedef.getBoundingClientRect();
     if (a.sec) scrollBy({ top: y.top - 110 }); else if (y.top < 110 || y.bottom > alan - 20) scrollBy({ top: y.top - alan / 2 });
   }
